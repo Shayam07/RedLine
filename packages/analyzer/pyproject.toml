@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "redline-analyzer"
+version = "0.1.0"
+description = "Deterministic OpenAPI and Python AST mapper for Redline."
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["redline_analyzer*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

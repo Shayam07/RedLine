@@ -1,0 +1,60 @@
+name: redline
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: redline
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-redline}
+      POSTGRES_DB: redline
+    volumes:
+      - redline_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U redline -d redline"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      REDLINE_DATABASE_URL: postgresql+psycopg://redline:${POSTGRES_PASSWORD:-redline}@db:5432/redline
+      REDLINE_WORKSPACE_ROOT: /app
+      REDLINE_DEFAULT_TARGET: fixtures/fastapi-vuln-demo
+      REDLINE_RUNNER: local
+      REDLINE_MAX_WORKERS: "2"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  redline_pgdata:

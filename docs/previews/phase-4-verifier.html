@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Redline — Phase 4 Verifier Preview</title>
+  <style>
+    :root {
+      --bg: #0b0c0f;
+      --panel: #13151a;
+      --panel-2: #181b22;
+      --line: #272b35;
+      --text: #f3f5f8;
+      --muted: #9aa3b2;
+      --red: #ff4d57;
+      --red-soft: rgba(255, 77, 87, 0.12);
+      --green: #45d483;
+      --green-soft: rgba(69, 212, 131, 0.12);
+      --amber: #f5b84b;
+      --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 420px at 12% -10%, rgba(255, 77, 87, 0.16), transparent 60%),
+        radial-gradient(700px 380px at 95% 0%, rgba(88, 112, 255, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 34px 28px 48px;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 0 5px rgba(255, 77, 87, 0.12);
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 30px;
+    }
+
+    h1 {
+      margin: 10px 0 8px;
+      font-size: clamp(30px, 4vw, 48px);
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+    }
+
+    .lede {
+      margin: 0;
+      max-width: 650px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .preview-tag {
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 12px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 15px 16px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.025), rgba(255,255,255,0));
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      margin-top: 4px;
+      font-size: 24px;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-value.green { color: var(--green); }
+    .stat-value.red { color: var(--red); }
+
+    .stat-note {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .finding {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      margin-top: 14px;
+      background: var(--panel);
+      overflow: hidden;
+    }
+
+    .finding-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 18px;
+      padding: 18px 20px 16px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    }
+
+    .rule {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 5px;
+    }
+
+    .rule-id {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: #ff8a91;
+    }
+
+    .category {
+      border: 1px solid rgba(255, 77, 87, 0.3);
+      border-radius: 999px;
+      padding: 2px 8px;
+      color: #ffb1b6;
+      background: var(--red-soft);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .finding h2 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      letter-spacing: -0.015em;
+    }
+
+    .endpoint {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .method {
+      color: #fff;
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+
+    .endpoint code {
+      font-family: var(--mono);
+      color: #dbe2ee;
+    }
+
+    .verified {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid rgba(69, 212, 131, 0.35);
+      border-radius: 999px;
+      padding: 5px 10px;
+      background: var(--green-soft);
+      color: #93efba;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .checks {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--line);
+    }
+
+    .check {
+      background: var(--panel);
+      padding: 13px 16px;
+    }
+
+    .check-label {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .check-value {
+      margin-top: 3px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .pass { color: var(--green); }
+    .fail { color: var(--red); }
+
+    .check small {
+      display: block;
+      margin-top: 1px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 400;
+    }
+
+    .details-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 18px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .details-row code {
+      font-family: var(--mono);
+      color: #c8d0dd;
+    }
+
+    details {
+      border-top: 1px solid var(--line);
+    }
+
+    summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 12px 18px;
+      color: #cfd6e2;
+      font-size: 12px;
+      font-weight: 650;
+      user-select: none;
+    }
+
+    summary::-webkit-details-marker { display: none; }
+
+    summary::before {
+      content: "+";
+      display: inline-block;
+      width: 16px;
+      color: var(--red);
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+
+    details[open] summary::before { content: "−"; }
+
+    pre {
+      margin: 0;
+      padding: 4px 18px 18px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.65;
+      color: #c8d0dd;
+      background: #0e1014;
+    }
+
+    .diff-head { color: #8e98a8; }
+    .diff-hunk { color: #8aa4ff; }
+    .diff-add { display: block; color: #8ce7b1; background: rgba(69, 212, 131, 0.06); }
+    .diff-del { display: block; color: #ff9da3; background: rgba(255, 77, 87, 0.07); }
+    .diff-ctx { display: block; }
+
+    .gate {
+      margin-top: 22px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px 20px;
+      background: rgba(19, 21, 26, 0.7);
+    }
+
+    .gate h3 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      letter-spacing: 0.01em;
+    }
+
+    .gate-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .gate-item {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 11px;
+      background: rgba(255,255,255,0.018);
+      font-size: 12px;
+      color: #d4dae5;
+    }
+
+    .gate-item b {
+      display: block;
+      margin-bottom: 2px;
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .gate-item span { color: var(--muted); }
+
+    footer {
+      margin-top: 18px;
+      color: #7f8897;
+      font-size: 11px;
+    }
+
+    @media (max-width: 820px) {
+      .stats, .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gate-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      header { align-items: flex-start; flex-direction: column; }
+    }
+
+    @media (max-width: 520px) {
+      .wrap { padding: 24px 16px 36px; }
+      .stats, .checks, .gate-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow"><span class="dot"></span> Redline · Phase 04</div>
+        <h1>Verifier gate preview</h1>
+        <p class="lede">
+          Three candidates from the FastAPI demo fixture. Each exploit test reproduces
+          the bug on the baseline. Each minimal patch makes that exploit test fail while
+          the existing regression tests still pass.
+        </p>
+      </div>
+      <div class="preview-tag">Static preview · not the final UI</div>
+    </header>
+
+    <section class="stats" aria-label="Summary">
+      <div class="stat">
+        <div class="stat-label">Candidates</div>
+        <div class="stat-value">3</div>
+        <div class="stat-note">from the deterministic analyzer</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Verified</div>
+        <div class="stat-value green">3 / 3</div>
+        <div class="stat-note">strict gate passed</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Patched exploit</div>
+        <div class="stat-value red">Exit 1</div>
+        <div class="stat-note">same test now fails</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Regression suite</div>
+        <div class="stat-value">6 + 6</div>
+        <div class="stat-note">passed before and after</div>
+      </div>
+    </section>
+
+    <article class="finding">
+      <div class="finding-head">
+        <div>
+          <div class="rule"><span class="rule-id">REDLINE-BOLA-001</span><span class="category">BOLA / IDOR</span></div>
+          <h2>Object lookup without an ownership check</h2>
+          <div class="endpoint"><span class="method">GET</span> <code>/api/invoices/{invoice_id}</code></div>
+        </div>
+        <div class="verified">✓ VERIFIED</div>
+      </div>
+      <div class="checks">
+        <div class="check"><div class="check-label">Baseline exploit</div><div class="check-value pass">PASS · exit 0</div><small>1 passed</small></div>
+        <div class="check"><div class="check-label">Patch</div><div class="check-value pass">APPLIED</div><small>1 file · +2 / −2 lines</small></div>
+        <div class="check"><div class="check-label">Patched exploit</div><div class="check-value fail">FAIL · exit 1</div><small>1 failed</small></div>
+        <div class="check"><div class="check-label">Regression</div><div class="check-value pass">PASS → PASS</div><small>6 passed → 6 passed</small></div>
+      </div>
+      <div class="details-row">
+        <span>Exploit test: <code>test_redline_bola_001.py</code></span>
+        <span>Patch: bind caller id and require invoice ownership</span>
+      </div>
+      <details>
+        <summary>View minimal patch</summary>
+        <pre><span class="diff-head">diff --git a/app/main.py b/app/main.py
+--- a/app/main.py
++++ b/app/main.py
+<span class="diff-hunk">@@ -116,9 +116,9 @@</span></span><span class="diff-ctx">         db.execute(
+             text(
+                 "SELECT id, owner_id, vendor, amount_cents, status, memo "</span><span class="diff-del">-                "FROM invoices WHERE id = :invoice_id"</span><span class="diff-add">+                "FROM invoices WHERE id = :invoice_id AND owner_id = :owner_id"</span><span class="diff-ctx">             ),</span><span class="diff-del">-            {"invoice_id": invoice_id},</span><span class="diff-add">+            {"invoice_id": invoice_id, "owner_id": user.id},</span><span class="diff-ctx">         )
+         .mappings()
+         .first()</span></pre>
+      </details>
+    </article>
+
+    <article class="finding">
+      <div class="finding-head">
+        <div>
+          <div class="rule"><span class="rule-id">REDLINE-AUTH-001</span><span class="category">Missing Auth</span></div>
+          <h2>Missing authentication on a non-public route</h2>
+          <div class="endpoint"><span class="method">POST</span> <code>/api/admin/users/{user_id}/deactivate</code></div>
+        </div>
+        <div class="verified">✓ VERIFIED</div>
+      </div>
+      <div class="checks">
+        <div class="check"><div class="check-label">Baseline exploit</div><div class="check-value pass">PASS · exit 0</div><small>1 passed</small></div>
+        <div class="check"><div class="check-label">Patch</div><div class="check-value pass">APPLIED</div><small>1 file · +1 line</small></div>
+        <div class="check"><div class="check-label">Patched exploit</div><div class="check-value fail">FAIL · exit 1</div><small>1 failed</small></div>
+        <div class="check"><div class="check-label">Regression</div><div class="check-value pass">PASS → PASS</div><small>6 passed → 6 passed</small></div>
+      </div>
+      <div class="details-row">
+        <span>Exploit test: <code>test_redline_auth_001.py</code></span>
+        <span>Patch: require an administrator dependency</span>
+      </div>
+      <details>
+        <summary>View minimal patch</summary>
+        <pre><span class="diff-head">diff --git a/app/main.py b/app/main.py
+--- a/app/main.py
++++ b/app/main.py
+<span class="diff-hunk">@@ -135,6 +135,7 @@</span></span><span class="diff-ctx"> )
+ def deactivate_user(
+     user_id: int,</span><span class="diff-add">+    _admin: User = Depends(require_admin),</span><span class="diff-ctx">     db: Session = Depends(get_db),
+ ) -> DeactivateOut:
+     """VULN: missing authentication and authorization."""</span></pre>
+      </details>
+    </article>
+
+    <article class="finding">
+      <div class="finding-head">
+        <div>
+          <div class="rule"><span class="rule-id">REDLINE-SQLI-001</span><span class="category">SQL Injection</span></div>
+          <h2>SQL query built with string interpolation</h2>
+          <div class="endpoint"><span class="method">GET</span> <code>/api/projects/search?q=</code></div>
+        </div>
+        <div class="verified">✓ VERIFIED</div>
+      </div>
+      <div class="checks">
+        <div class="check"><div class="check-label">Baseline exploit</div><div class="check-value pass">PASS · exit 0</div><small>1 passed</small></div>
+        <div class="check"><div class="check-label">Patch</div><div class="check-value pass">APPLIED</div><small>1 file · +2 / −2 lines</small></div>
+        <div class="check"><div class="check-label">Patched exploit</div><div class="check-value fail">FAIL · exit 1</div><small>1 failed</small></div>
+        <div class="check"><div class="check-label">Regression</div><div class="check-value pass">PASS → PASS</div><small>6 passed → 6 passed</small></div>
+      </div>
+      <div class="details-row">
+        <span>Exploit test: <code>test_redline_sqli_001.py</code></span>
+        <span>Patch: bind the search pattern as a SQL parameter</span>
+      </div>
+      <details>
+        <summary>View minimal patch</summary>
+        <pre><span class="diff-head">diff --git a/app/main.py b/app/main.py
+--- a/app/main.py
++++ b/app/main.py
+<span class="diff-hunk">@@ -168,6 +168,6 @@</span></span><span class="diff-ctx">     db: Session = Depends(get_db),
+ ) -> list[ProjectOut]:
+     """VULN: SQL injection. User input becomes SQL syntax."""</span><span class="diff-del">-    query = f"SELECT id, name, owner_id, classification, summary FROM projects WHERE name LIKE '%{q}%'"</span><span class="diff-del">-    rows = db.execute(text(query)).mappings().all()</span><span class="diff-add">+    query = "SELECT id, name, owner_id, classification, summary FROM projects WHERE name LIKE :pattern"</span><span class="diff-add">+    rows = db.execute(text(query), {"pattern": f"%{q}%"}).mappings().all()</span><span class="diff-ctx">     return [ProjectOut(**row) for row in rows]</span></pre>
+      </details>
+    </article>
+
+    <section class="gate" aria-label="Gate rules">
+      <h3>Strict gate: every condition must pass</h3>
+      <div class="gate-grid">
+        <div class="gate-item"><b>✓ 0</b>Baseline exploit <span>must reproduce the bug</span></div>
+        <div class="gate-item"><b>✓ 0</b>Baseline regression <span>must stay green</span></div>
+        <div class="gate-item"><b>✓ PATCH</b>Non-empty diff <span>must be present</span></div>
+        <div class="gate-item"><b>✓ 1</b>Patched exploit <span>must fail with exit 1</span></div>
+        <div class="gate-item"><b>✓ 0</b>Patched regression <span>must stay green</span></div>
+      </div>
+    </section>
+
+    <footer>
+      Local preview generated from the Phase 4 verifier run. No command timed out.
+      The original fixture was not modified. Verifier test suite: 36 passed, 0 failed.
+    </footer>
+  </main>
+</body>
+</html>

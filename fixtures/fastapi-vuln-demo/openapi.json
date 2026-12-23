@@ -1,0 +1,110 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Redline FastAPI Vulnerable Demo",
+    "version": "1.0.0",
+    "description": "Intentionally vulnerable target for Redline exploit triage."
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["negatives"],
+        "summary": "Public health check (clean negative control)",
+        "operationId": "health",
+        "responses": {
+          "200": {"description": "Successful Response"}
+        }
+      }
+    },
+    "/api/invoices": {
+      "get": {
+        "tags": ["negatives"],
+        "summary": "List invoices owned by the caller (clean negative control)",
+        "operationId": "list_my_invoices",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "Successful Response"},
+          "401": {"description": "Missing or invalid bearer token"}
+        }
+      }
+    },
+    "/api/profile": {
+      "get": {
+        "tags": ["negatives"],
+        "summary": "Read the caller's profile (clean negative control)",
+        "operationId": "my_profile",
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "Successful Response"},
+          "401": {"description": "Missing or invalid bearer token"}
+        }
+      }
+    },
+    "/api/invoices/{invoice_id}": {
+      "get": {
+        "tags": ["vulnerable"],
+        "summary": "Read one invoice by id (intentionally vulnerable to BOLA)",
+        "operationId": "get_invoice",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {"description": "Successful Response"},
+          "404": {"description": "Invoice not found"}
+        }
+      }
+    },
+    "/api/admin/users/{user_id}/deactivate": {
+      "post": {
+        "tags": ["vulnerable"],
+        "summary": "Deactivate a user (intentionally missing authentication)",
+        "operationId": "deactivate_user",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "integer"}
+          }
+        ],
+        "responses": {
+          "200": {"description": "Successful Response"},
+          "404": {"description": "User not found"}
+        }
+      }
+    },
+    "/api/projects/search": {
+      "get": {
+        "tags": ["vulnerable"],
+        "summary": "Search projects by name (intentionally vulnerable to SQL injection)",
+        "operationId": "search_projects",
+        "security": [{"bearerAuth": []}],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {"type": "string"}
+          }
+        ],
+        "responses": {
+          "200": {"description": "Successful Response"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
